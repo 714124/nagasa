@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>算数クイズ：せんに そろえて ながさくらべ</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes bounce-slow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .animate-bounce-slow { animation: bounce-slow 3s infinite ease-in-out; }
+        .h-line { border-top: 6px dashed #ef4444; }
+        .v-line { border-left: 6px dashed #ef4444; }
+        .ruler-texture {
+            background-image: repeating-linear-gradient(90deg, rgba(0,0,0,0.1) 0, rgba(0,0,0,0.1) 2px, transparent 2px, transparent 20px);
+        }
+        .pencil-shadow { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1)); }
+    </style>
+</head>
+<body class="bg-emerald-50 min-h-screen flex items-center justify-center">
+    <div id="root" class="w-full h-full"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // えんぴつのSVGコンポーネント
+        const Pencil = ({ size, color, vertical = false, label }) => (
+            <div 
+                style={{ 
+                    width: vertical ? '50px' : `${size}px`, 
+                    height: vertical ? `${size}px` : '50px' 
+                }} 
+                className="relative flex items-center justify-center pencil-shadow group-hover:scale-105 transition-transform"
+            >
+                <svg viewBox={`0 0 ${vertical ? 50 : 250} ${vertical ? 250 : 50}`} className="w-full h-full">
+                    {vertical ? (
+                        <g>
+                            {/* 芯 */}
+                            <path d="M0 25 L25 0 L50 25 L50 250 L0 250 Z" fill={color} />
+                            {/* 削り部分 */}
+                            <path d="M0 25 L25 0 L50 25 Z" fill="#fde68a" />
+                            {/* 芯の先 */}
+                            <path d="M20 5 L25 0 L30 5 Z" fill="#374151" />
+                        </g>
+                    ) : (
+                        <g>
+                            {/* 芯 */}
+                            <path d="M225 0 L250 25 L225 50 L0 50 L0 0 Z" fill={color} />
+                            {/* 削り部分 */}
+                            <path d="M225 0 L250 25 L225 50 Z" fill="#fde68a" />
+                            {/* 芯の先 */}
+                            <path d="M245 20 L250 25 L245 30 Z" fill="#374151" />
+                        </g>
+                    )}
+                </svg>
+                <div className={`absolute font-black text-2xl text-white ${vertical ? 'bottom-4' : 'left-4'}`}>
+                    {label}
+                </div>
+            </div>
+        );
+
+        const App = () => {
+            const [step, setStep] = useState('start');
+            const [currentIndex, setCurrentIndex] = useState(0);
+            const [quizSet, setQuizSet] = useState([]);
+            const [score, setScore] = useState(0);
+            const [feedback, setFeedback] = useState(null);
+            const [isLocked, setIsLocked] = useState(false);
+
+            const allQuestions = [
+                { q: 'どっちの えんぴつが 長いかな？', dir: 'hor', items: [{id: 'A', len: 140, color: '#60a5fa'}, {id: 'B', len: 210, color: '#f87171'}], ans: 'B' },
+                { q: 'どっちが 長いかな？', dir: 'ver', items: [{id: 'A', len: 200, color: '#4ad395'}, {id: 'B', len: 120, color: '#fbbf24'}], ans: 'A' },
+                { q: 'みじかい方は どっちかな？', dir: 'hor', items: [{id: 'A', len: 180, color: '#a78bfa'}, {id: 'B', len: 90, color: '#f472b6'}], ans: 'B' },
+                { q: 'みじかいのは どっちかな？', dir: 'ver', items: [{id: 'A', len: 100, color: '#2dd4bf'}, {id: 'B', len: 170, color: '#fb923c'}], ans: 'A' },
+                { q: '一番 長いのは どれかな？', dir: 'hor', items: [{id: 'A', len: 100, color: '#60a5fa'}, {id: 'B', len: 220, color: '#f87171'}, {id: 'C', len: 160, color: '#4ad395'}], ans: 'B' },
+                { q: '一番 みじかいのは どれかな？', dir: 'ver', items: [{id: 'A', len: 210, color: '#f472b6'}, {id: 'B', len: 150, color: '#a78bfa'}, {id: 'C', len: 80, color: '#2dd4bf'}], ans: 'C' }
+            ];
+
+            const startQuiz = () => {
+                const shuffled = [...allQuestions].sort(() => Math.random() - 0.5);
+                setQuizSet(shuffled.slice(0, 5));
+                setCurrentIndex(0);
+                setScore(0);
+                setStep('quiz');
+            };
+
+            const handleAnswer = (id) => {
+                if (isLocked) return;
+                setIsLocked(true);
+                const correct = id === quizSet[currentIndex].ans;
+                setFeedback(correct ? 'correct' : 'incorrect');
+                if (correct) setScore(s => s + 1);
+
+                setTimeout(() => {
+                    setFeedback(null);
+                    if (currentIndex < 4) {
+                        setCurrentIndex(c => c + 1);
+                        setIsLocked(false);
+                    } else {
+                        setStep('result');
+                    }
+                }, 1200);
+            };
+
+            const currentQuiz = quizSet[currentIndex];
+
+            return (
+                <div className="min-h-screen flex flex-col items-center justify-center p-4">
+                    <div className="w-full max-w-3xl bg-white rounded-[4rem] shadow-2xl border-[12px] border-emerald-200 overflow-hidden relative">
+                        
+                        {step === 'start' && (
+                            <div className="p-12 text-center space-y-10">
+                                <h1 className="text-5xl md:text-6xl font-black text-emerald-600 tracking-tighter">
+                                    せんに そろえて<br/>ながさくらべ
+                                </h1>
+                                <div className="flex justify-center items-end gap-6 h-48 py-4">
+                                    <div className="animate-bounce-slow"><Pencil size={120} color="#f87171" vertical={true} label="あ" /></div>
+                                    <div className="animate-bounce-slow" style={{animationDelay: '0.2s'}}><Pencil size={180} color="#60a5fa" vertical={true} label="い" /></div>
+                                </div>
+                                <button onClick={startQuiz} className="bg-orange-500 text-white text-4xl font-black py-8 px-16 rounded-full shadow-[0_10px_0_rgb(194,120,0)] hover:bg-orange-600 active:translate-y-2 active:shadow-none transition-all">
+                                    スタート！
+                                </button>
+                            </div>
+                        )}
+
+                        {step === 'quiz' && currentQuiz && (
+                            <div className="p-6 md:p-10 text-center flex flex-col h-full min-h-[600px]">
+                                <div className="mb-4">
+                                    <span className="bg-emerald-100 text-emerald-700 px-6 py-2 rounded-full font-black text-xl">
+                                        だい {currentIndex + 1} もん
+                                    </span>
+                                </div>
+                                <h2 className="text-3xl md:text-4xl font-black text-gray-800 mb-8 px-4">
+                                    {currentQuiz.q}
+                                </h2>
+
+                                <div className="relative flex-grow bg-gray-50 rounded-[3rem] p-12 flex items-center justify-center border-4 border-gray-100 overflow-hidden">
+                                    {/* 赤いガイドライン (基点) */}
+                                    {currentQuiz.dir === 'hor' ? (
+                                        <div className="absolute left-16 top-10 bottom-10 v-line z-20"></div>
+                                    ) : (
+                                        <div className="absolute left-10 right-10 bottom-16 h-line z-20"></div>
+                                    )}
+                                    
+                                    <div className={`flex ${currentQuiz.dir === 'hor' ? 'flex-col space-y-10 items-start' : 'flex-row space-x-12 items-end'} justify-center w-full h-full`}>
+                                        {currentQuiz.items.map(item => (
+                                            <button 
+                                                key={item.id} 
+                                                onClick={() => handleAnswer(item.id)}
+                                                className={`group relative flex ${currentQuiz.dir === 'hor' ? 'flex-row ml-6' : 'flex-col mb-6'} items-center`}
+                                            >
+                                                <Pencil 
+                                                    size={item.len} 
+                                                    color={item.color} 
+                                                    vertical={currentQuiz.dir === 'ver'} 
+                                                    label={item.id}
+                                                />
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="mt-8 flex items-center justify-center gap-2">
+                                    <div className="w-6 h-6 rounded-full bg-red-500 animate-pulse"></div>
+                                    <p className="text-gray-500 font-bold text-xl">あかい せんに そろえて 比べてみよう！</p>
+                                </div>
+
+                                {feedback && (
+                                    <div className="absolute inset-0 flex items-center justify-center bg-white/95 z-30">
+                                        <div className="text-center animate-bounce">
+                                            <div className="text-[15rem] leading-none mb-4">
+                                                {feedback === 'correct' ? '⭕' : '❌'}
+                                            </div>
+                                            <div className={`text-6xl font-black ${feedback === 'correct' ? 'text-pink-500' : 'text-blue-500'}`}>
+                                                {feedback === 'correct' ? 'せいかい！' : 'ざんねん！'}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {step === 'result' && (
+                            <div className="p-16 text-center space-y-10">
+                                <div className="text-[10rem] leading-none">🎖️</div>
+                                <h2 className="text-5xl font-black text-emerald-600">おめでとう！</h2>
+                                <div className="text-4xl font-bold bg-emerald-50 p-10 rounded-[3rem] border-4 border-emerald-100">
+                                    {score} / 5 もん せいかい！
+                                </div>
+                                <button onClick={() => setStep('start')} className="bg-emerald-500 text-white text-3xl font-black py-6 px-16 rounded-full shadow-[0_8px_0_rgb(5,150,105)] hover:bg-emerald-600">
+                                    もういちど あそぶ
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
